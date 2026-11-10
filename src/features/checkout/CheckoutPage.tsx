@@ -2,6 +2,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Divider,
   Grid,
   Group,
@@ -21,11 +22,13 @@ import { useCart } from '@/features/cart/CartProvider';
 import { AddressFormModal, formatAddress } from '@/features/customers/AddressBook';
 import { myAddresses } from '@/features/customers/api';
 import { orderApi, type PlaceOrderRequest } from '@/features/orders/api';
+import { DepositPolicyNotice } from '@/features/payments/DepositPolicyNotice';
 import { EmptyState, QueryState } from '@/shared/ui';
 import { notifyError, notifySuccess } from '@/shared/lib/errors';
 import { dayjs, formatMoney } from '@/shared/lib/format';
 import { DELIVERY_SLOTS, slotInfo, type DeliverySlot } from '@/shared/lib/labels';
 import {
+  amountDueNow,
   availableSlots,
   firstDeliveryDate,
   idempotency,
@@ -45,6 +48,13 @@ export function CheckoutPage() {
   const [slot, setSlot] = useState<DeliverySlot | null>(null);
   const [cardMessage, setCardMessage] = useState('');
   const [addOpen, setAddOpen] = useState(false);
+  const [payOption, setPayOption] = useState<'DEPOSIT' | 'FULL'>('DEPOSIT');
+  const [agreed, setAgreed] = useState(false);
+  // % cọc, hạn cọc, phí giao, hotline: lấy từ server, đổi cấu hình là trang tự đổi theo
+  const policy = useQuery({ queryKey: ['order-policy'], queryFn: orderApi.policy, staleTime: 5 * 60_000 });
+  const fee = Number(policy.data?.shippingFee ?? SHIPPING_FEE);
+  const total = cart.subtotal + fee;
+  const percent = policy.data?.depositPercent;
 
   // Giá trị tính ra từ state, không cần effect: chưa chọn thì dùng địa chỉ mặc định,
   // khung giờ đã chọn không còn hợp lệ (đổi ngày, hoặc đồng hồ trôi qua mốc 2 tiếng) thì lấy khung sớm nhất còn được.
@@ -60,8 +70,9 @@ export function CheckoutPage() {
       cart.clear();
       void qc.invalidateQueries({ queryKey: ['my-orders'] });
       notifySuccess(
-        `Mã đơn ${order.orderCode}. Cửa hàng sẽ gọi xác nhận trong ít phút.`,
-        'Đặt hoa thành công',
+        `Mã đơn ${order.orderCode}. Quét mã QR để chuyển ${formatMoney(order.amountDueNow, order.currency)}` +
+          (policy.data ? ` trong ${policy.data.paymentTtlMinutes} phút.` : '.'),
+        'Đã giữ hoa cho bạn',
       );
       navigate(`/account/orders/${order.orderCode}`, { replace: true });
     },
@@ -82,7 +93,8 @@ export function CheckoutPage() {
     );
   }
 
-  const canSubmit = Boolean(selectedAddressId && selectedSlot && date) && !place.isPending;
+  const canSubmit =
+    Boolean(selectedAddressId && selectedSlot && date && policy.data) && agreed && !place.isPending;
   const submit = () => {
     if (!selectedAddressId || !selectedSlot) return;
     const req: PlaceOrderRequest = {
@@ -91,6 +103,7 @@ export function CheckoutPage() {
       deliveryDate: date,
       deliverySlot: selectedSlot,
       cardMessage: cardMessage.trim() || undefined,
+      paymentOption: payOption,
     };
     place.mutate({ req, key: idempotency.keyFor(req) });
   };
@@ -204,6 +217,54 @@ export function CheckoutPage() {
                 description={`${cardMessage.length}/300 ký tự`}
               />
             </Card>
+
+            <Card>
+              <Text fw={700} mb="sm">
+                4. Thanh toán trước (chuyển khoản QR)
+              </Text>
+              <QueryState isLoading={policy.isLoading} error={policy.error} onRetry={() => policy.refetch()}>
+                {policy.data && percent !== undefined && (
+                  <Stack>
+                    <Radio.Group value={payOption} onChange={(v) => setPayOption(v as 'DEPOSIT' | 'FULL')}>
+                      <Stack gap="xs">
+                        {(['DEPOSIT', 'FULL'] as const).map((opt) => (
+                          <Radio.Card key={opt} value={opt} p="sm" radius="md">
+                            <Group wrap="nowrap" justify="space-between">
+                              <Group wrap="nowrap">
+                                <Radio.Indicator />
+                                <div>
+                                  <Text fw={600} size="sm">
+                                    {opt === 'DEPOSIT' ? `Đặt cọc ${percent}%` : 'Thanh toán toàn bộ'}
+                                  </Text>
+                                  <Text size="xs" c="dimmed">
+                                    {opt === 'DEPOSIT'
+                                      ? 'Phần còn lại trả khi nhận hoa'
+                                      : 'Nhận hoa không cần trả thêm'}
+                                  </Text>
+                                </div>
+                              </Group>
+                              <Text fw={700} size="sm">
+                                {formatMoney(amountDueNow(total, opt, percent), cart.currency)}
+                              </Text>
+                            </Group>
+                          </Radio.Card>
+                        ))}
+                      </Stack>
+                    </Radio.Group>
+                    <Text size="xs" c="dimmed">
+                      Sau khi đặt, bạn có {policy.data.paymentTtlMinutes} phút để quét mã QR và chuyển khoản.
+                      Quá hạn, đơn tự hủy.
+                    </Text>
+                    <DepositPolicyNotice supportPhone={policy.data.supportPhone} />
+                    <Checkbox
+                      checked={agreed}
+                      onChange={(e) => setAgreed(e.currentTarget.checked)}
+                      label="Tôi đã đọc và đồng ý chính sách đặt cọc"
+                    />
+                  </Stack>
+                )}
+              </QueryState>
+            </Card>
           </Stack>
         </Grid.Col>
 
@@ -226,17 +287,32 @@ export function CheckoutPage() {
                 <Text size="sm" c="dimmed">
                   Phí giao
                 </Text>
-                <Text size="sm">{formatMoney(SHIPPING_FEE, cart.currency)}</Text>
+                <Text size="sm">{formatMoney(fee, cart.currency)}</Text>
               </Group>
               <Group justify="space-between">
                 <Text fw={700}>Tạm tính</Text>
                 <Text fw={800} size="lg" c="pink.7">
-                  {formatMoney(cart.subtotal + SHIPPING_FEE, cart.currency)}
+                  {formatMoney(total, cart.currency)}
                 </Text>
               </Group>
+              {percent !== undefined && (
+                <Group justify="space-between">
+                  <Text size="sm" fw={600}>
+                    Cần chuyển trước
+                  </Text>
+                  <Text size="sm" fw={700}>
+                    {formatMoney(amountDueNow(total, payOption, percent), cart.currency)}
+                  </Text>
+                </Group>
+              )}
               <Text size="xs" c="dimmed">
                 Tổng chính thức do hệ thống tính theo giá hiện hành tại thời điểm đặt.
               </Text>
+              {!agreed && policy.data && (
+                <Text size="xs" c="orange.8">
+                  Vui lòng đồng ý chính sách đặt cọc (mục 4) để đặt hoa.
+                </Text>
+              )}
               <Button size="md" mt="sm" onClick={submit} disabled={!canSubmit} loading={place.isPending}>
                 Xác nhận đặt hoa
               </Button>

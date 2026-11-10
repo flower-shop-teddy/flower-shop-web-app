@@ -1,4 +1,4 @@
-import { Button, Card, Drawer, Group, ScrollArea, Stack, Table, Tabs, Text } from '@mantine/core';
+import { Alert, Button, Card, Drawer, Group, ScrollArea, Stack, Table, Tabs, Text } from '@mantine/core';
 import { IconRefresh, IconX } from '@tabler/icons-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -90,7 +90,18 @@ function OrderDrawer({ code, onClose }: { code: string | null; onClose: () => vo
                         leftSection={<IconX size={16} />}
                         disabled={busy}
                         loading={cancel.isPending}
-                        onClick={() => openCancelDialog(o.orderCode, (r) => cancel.mutate(r))}
+                        onClick={() =>
+                          openCancelDialog(
+                            o.orderCode,
+                            (r) => cancel.mutate(r),
+                            o.paidAt ? (
+                              <Alert color="blue" variant="light">
+                                Khách đã chuyển {formatMoney(o.paidAmount, o.currency)}. Cửa hàng hủy thì phải
+                                hoàn tiền cho khách: sau khi chuyển trả, bấm “Đã hoàn” ở trang Thanh toán.
+                              </Alert>
+                            ) : undefined,
+                          )
+                        }
                       >
                         Hủy đơn
                       </Button>
@@ -104,7 +115,16 @@ function OrderDrawer({ code, onClose }: { code: string | null; onClose: () => vo
                 </Group>
                 {o.status === 'PENDING' && (
                   <Text size="xs" c="dimmed" mt={6}>
-                    Gọi cho người đặt để xác nhận trước khi bấm. Đơn chờ quá 60 phút sẽ được hệ thống tự hủy.
+                    {o.paidAt ? `Khách đã chuyển ${formatMoney(o.paidAmount, o.currency)}. ` : ''}
+                    Gọi cho người đặt để xác nhận trước khi bấm. Đơn chờ quá 60 phút sẽ được hệ thống tự hủy
+                    {o.paidAt ? ' và phải hoàn cọc' : ''}.
+                  </Text>
+                )}
+                {o.status === 'AWAITING_PAYMENT' && (
+                  <Text size="xs" c="dimmed" mt={6}>
+                    Đang chờ khách chuyển {formatMoney(o.amountDueNow, o.currency)} (hạn{' '}
+                    {formatDateTime(o.paymentDeadline)}). Đơn tự chuyển “Chờ xác nhận” khi nhận được tiền.
+                    Khách đã chuyển mà ghi sai nội dung: duyệt tay ở trang Thanh toán.
                   </Text>
                 )}
               </Card>

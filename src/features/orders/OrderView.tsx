@@ -1,9 +1,9 @@
-import { Card, Divider, Group, SimpleGrid, Stack, Table, Text, Timeline, Title } from '@mantine/core';
+import { Badge, Card, Divider, Group, SimpleGrid, Stack, Table, Text, Timeline, Title } from '@mantine/core';
 import { IconCircleCheck, IconCircleDot, IconCircleX } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { OrderStatusBadge } from '@/shared/ui';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib/format';
-import { orderStatusInfo, slotInfo } from '@/shared/lib/labels';
+import { depositOutcomeInfo, orderStatusInfo, paymentOptionLabel, slotInfo } from '@/shared/lib/labels';
 import type { Order, StatusHistory } from './api';
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
@@ -103,9 +103,51 @@ export function OrderSummary({ order, actions }: { order: Order; actions?: React
               {formatMoney(order.total, order.currency)}
             </Text>
           </Group>
+          {order.paymentOption !== 'COD' && <PaymentLines order={order} />}
         </Stack>
       </Card>
     </Stack>
+  );
+}
+
+/** Đã trả trước bao nhiêu, còn bao nhiêu trả khi nhận hoa; đơn hủy thì tiền cọc đi đâu. */
+function PaymentLines({ order }: { order: Order }) {
+  const paid = Number(order.paidAmount ?? 0);
+  const rest = Math.max(0, Number(order.total) - paid);
+  const outcome = order.depositOutcome ? depositOutcomeInfo[order.depositOutcome] : undefined;
+  return (
+    <>
+      <Divider my={4} />
+      <Group justify="space-between">
+        <Text size="sm" c="dimmed">
+          {paymentOptionLabel[order.paymentOption]} (chuyển khoản QR)
+        </Text>
+        <Text size="sm">
+          {order.paidAt ? 'Đã nhận ' : 'Cần chuyển '}
+          {formatMoney(order.paidAt ? order.paidAmount : order.amountDueNow, order.currency)}
+        </Text>
+      </Group>
+      {order.status !== 'CANCELLED' && order.paidAt && rest > 0 && (
+        <Group justify="space-between">
+          <Text size="sm" c="dimmed">
+            Còn lại, trả khi nhận hoa
+          </Text>
+          <Text size="sm" fw={600}>
+            {formatMoney(rest, order.currency)}
+          </Text>
+        </Group>
+      )}
+      {order.status === 'CANCELLED' && outcome && order.paidAt && (
+        <Group justify="space-between">
+          <Text size="sm" c="dimmed">
+            Tiền đã chuyển
+          </Text>
+          <Badge color={outcome.color} variant="light">
+            {outcome.label}
+          </Badge>
+        </Group>
+      )}
+    </>
   );
 }
 
@@ -127,19 +169,31 @@ export function OrderProgress({ order }: { order: Order }) {
       </Timeline>
     );
   }
-  const steps = ['PENDING', 'CONFIRMED', 'PREPARING', 'DELIVERING', 'DELIVERED'] as const;
+  const withDeposit = order.paymentOption !== 'COD';
+  const steps = withDeposit
+    ? (['AWAITING_PAYMENT', 'PENDING', 'CONFIRMED', 'PREPARING', 'DELIVERING', 'DELIVERED'] as const)
+    : (['PENDING', 'CONFIRMED', 'PREPARING', 'DELIVERING', 'DELIVERED'] as const);
   const at: Partial<Record<(typeof steps)[number], string | undefined>> = {
-    PENDING: order.placedAt,
+    AWAITING_PAYMENT: order.placedAt,
+    PENDING: withDeposit ? order.paidAt : order.placedAt,
     CONFIRMED: order.confirmedAt,
     DELIVERED: order.deliveredAt,
   };
-  const current = steps.indexOf(order.status as (typeof steps)[number]);
+  const current = (steps as readonly string[]).indexOf(order.status);
   return (
     <Timeline active={current} bulletSize={22} lineWidth={2}>
       {steps.map((s, i) => (
         <Timeline.Item
           key={s}
-          title={s === 'PENDING' ? 'Đã đặt, chờ xác nhận' : orderStatusInfo[s].label}
+          title={
+            s === 'AWAITING_PAYMENT'
+              ? 'Đã đặt, chờ đặt cọc'
+              : s === 'PENDING'
+                ? withDeposit
+                  ? 'Đã cọc, chờ xác nhận'
+                  : 'Đã đặt, chờ xác nhận'
+                : orderStatusInfo[s].label
+          }
           bullet={i <= current ? <IconCircleCheck size={14} /> : <IconCircleDot size={14} />}
         >
           {at[s] && (

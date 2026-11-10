@@ -24,6 +24,7 @@ export const categoryInfo: Record<FlowerCategory, { label: string; emoji: string
 };
 
 export const ORDER_STATUSES = [
+  'AWAITING_PAYMENT',
   'PENDING',
   'CONFIRMED',
   'PREPARING',
@@ -34,11 +35,49 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const orderStatusInfo: Record<OrderStatus, { label: string; color: string }> = {
+  AWAITING_PAYMENT: { label: 'Chờ đặt cọc', color: 'orange' },
   PENDING: { label: 'Chờ xác nhận', color: 'yellow' },
   CONFIRMED: { label: 'Đã xác nhận', color: 'blue' },
   PREPARING: { label: 'Đang cắm hoa', color: 'grape' },
   DELIVERING: { label: 'Đang giao', color: 'cyan' },
   DELIVERED: { label: 'Đã giao', color: 'teal' },
+  CANCELLED: { label: 'Đã hủy', color: 'gray' },
+};
+
+export type PaymentOption = 'COD' | 'DEPOSIT' | 'FULL';
+
+export const paymentOptionLabel: Record<PaymentOption, string> = {
+  COD: 'Trả khi nhận hoa',
+  DEPOSIT: 'Đặt cọc',
+  FULL: 'Thanh toán toàn bộ',
+};
+
+/** Khi đơn hủy: tiền đã chuyển trước đi đâu (khớp DepositOutcome của order-service). */
+export const depositOutcomeInfo: Record<string, { label: string; color: string }> = {
+  NONE: { label: 'Chưa chuyển tiền', color: 'gray' },
+  FORFEITED: { label: 'Không hoàn cọc (khách hủy)', color: 'red' },
+  REFUND_PENDING: { label: 'Cửa hàng đang hoàn tiền', color: 'blue' },
+};
+
+/** Trạng thái khoản thanh toán (khớp PaymentStatus của payment-service). */
+export const PAYMENT_STATUSES = [
+  'PENDING',
+  'PAID',
+  'REFUND_PENDING',
+  'LATE_PAID',
+  'REFUNDED',
+  'FORFEITED',
+  'CANCELLED',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const paymentStatusInfo: Record<PaymentStatus, { label: string; color: string }> = {
+  PENDING: { label: 'Chờ chuyển khoản', color: 'orange' },
+  PAID: { label: 'Đã nhận tiền', color: 'teal' },
+  REFUND_PENDING: { label: 'Chờ hoàn tiền', color: 'blue' },
+  LATE_PAID: { label: 'Tiền tới muộn, cần hoàn', color: 'red' },
+  REFUNDED: { label: 'Đã hoàn', color: 'gray' },
+  FORFEITED: { label: 'Mất cọc', color: 'dark' },
   CANCELLED: { label: 'Đã hủy', color: 'gray' },
 };
 

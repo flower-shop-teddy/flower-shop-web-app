@@ -1,11 +1,18 @@
 import { Button, Group, Stack, Textarea } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
-function CancelReasonForm({ onSubmit }: { onSubmit: (reason?: string) => void }) {
+function CancelReasonForm({
+  onSubmit,
+  warning,
+}: {
+  onSubmit: (reason?: string) => void;
+  warning?: ReactNode;
+}) {
   const [reason, setReason] = useState('');
   return (
     <Stack>
+      {warning}
       <Textarea
         label="Lý do (không bắt buộc)"
         maxLength={200}
@@ -33,7 +40,17 @@ function CancelReasonForm({ onSubmit }: { onSubmit: (reason?: string) => void })
   );
 }
 
-/** Hỏi lý do rồi mới hủy. Hoa đang giữ cho đơn sẽ được trả về kho. */
-export function openCancelDialog(orderCode: string, onSubmit: (reason?: string) => void) {
-  modals.open({ title: `Hủy đơn ${orderCode}?`, children: <CancelReasonForm onSubmit={onSubmit} /> });
+/**
+ * Hỏi lý do rồi mới hủy. Hoa đang giữ cho đơn sẽ được trả về kho.
+ * @param warning hiện trên cùng, vd "bạn sẽ mất khoản cọc X" (khách) / "phải hoàn X cho khách" (nhân viên)
+ */
+export function openCancelDialog(
+  orderCode: string,
+  onSubmit: (reason?: string) => void,
+  warning?: ReactNode,
+) {
+  modals.open({
+    title: `Hủy đơn ${orderCode}?`,
+    children: <CancelReasonForm onSubmit={onSubmit} warning={warning} />,
+  });
 }

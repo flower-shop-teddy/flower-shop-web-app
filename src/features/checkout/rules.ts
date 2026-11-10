@@ -7,6 +7,15 @@ export const MIN_LEAD_HOURS = 2;
 export const MAX_ADVANCE_DAYS = 7;
 export const SHIPPING_FEE = 30_000;
 
+/**
+ * Tiền phải chuyển trước, KHỚP PaymentOption.amountDueNow của order-service: cọc = percent% tổng đơn,
+ * làm tròn LÊN nghìn đồng, không vượt tổng. Chỉ để hiển thị; số chính thức do server tính.
+ */
+export function amountDueNow(total: number, option: 'DEPOSIT' | 'FULL', percent: number): number {
+  if (option === 'FULL') return total;
+  return Math.min(total, Math.ceil((total * percent) / 100 / 1000) * 1000);
+}
+
 /** Hôm nay theo giờ cửa hàng, dạng YYYY-MM-DD. */
 export function shopToday(now: Date = new Date()): string {
   return dayjs(now).tz(SHOP_TZ).format('YYYY-MM-DD');

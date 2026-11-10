@@ -7,8 +7,8 @@ Một ứng dụng phục vụ hai nhóm người dùng, chia theo loại tài k
 | Ai                          | Đường dẫn                  | Chức năng                                                                                                  |
 | --------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Khách vãng lai              | `/`, `/flowers/:id`        | Xem hoa, lọc theo loại, tìm theo tên, xem còn hàng                                                         |
-| Khách hàng                  | `/checkout`, `/account/**` | Giỏ hàng, đặt đơn (chọn địa chỉ, ngày, khung giờ, lời nhắn thiệp), hồ sơ, sổ địa chỉ, đơn của tôi, hủy đơn |
-| Nhân viên / quản lý / admin | `/admin/**`                | Tổng quan, xử lý đơn theo state machine, danh mục hoa, tồn kho theo lô, khách hàng, nhân viên & phân quyền |
+| Khách hàng                  | `/checkout`, `/account/**` | Giỏ hàng, đặt đơn (chọn địa chỉ, ngày, khung giờ, lời nhắn thiệp, cọc 30% hoặc trả đủ), **quét QR đặt cọc** (tự cập nhật khi nhận tiền), hồ sơ, sổ địa chỉ, đơn của tôi, hủy đơn |
+| Nhân viên / quản lý / admin | `/admin/**`                | Tổng quan, xử lý đơn theo state machine, **thanh toán** (hoàn tiền, duyệt tay, đối soát), danh mục hoa, tồn kho theo lô, khách hàng, nhân viên & phân quyền |
 
 ## Hai cách chạy cả frontend + backend
 

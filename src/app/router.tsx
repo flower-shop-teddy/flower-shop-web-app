@@ -29,6 +29,7 @@ function lazyPage<T extends Record<string, ComponentType>>(load: () => Promise<T
 const admin = {
   dashboard: () => lazyPage(() => import('@/features/admin/DashboardPage'), 'DashboardPage'),
   orders: () => lazyPage(() => import('@/features/orders/AdminOrdersPage'), 'AdminOrdersPage'),
+  payments: () => lazyPage(() => import('@/features/payments/AdminPaymentsPage'), 'AdminPaymentsPage'),
   flowers: () => lazyPage(() => import('@/features/catalog/AdminFlowersPage'), 'AdminFlowersPage'),
   inventory: () => lazyPage(() => import('@/features/inventory/InventoryPage'), 'InventoryPage'),
   customers: () => lazyPage(() => import('@/features/customers/AdminCustomersPage'), 'AdminCustomersPage'),
@@ -130,6 +131,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: admin.dashboard() },
           { path: 'orders', element: guard(admin.orders(), ['order:read']) },
+          { path: 'payments', element: guard(admin.payments(), ['payment:read']) },
           { path: 'flowers', element: guard(admin.flowers(), ['flower:write']) },
           { path: 'inventory', element: guard(admin.inventory(), ['inventory:read']) },
           { path: 'customers', element: guard(admin.customers(), ['customer:read']) },

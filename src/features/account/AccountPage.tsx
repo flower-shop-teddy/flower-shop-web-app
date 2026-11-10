@@ -1,7 +1,7 @@
-import { Anchor, Breadcrumbs, Button, Card, Grid, Stack, Table, Tabs, Text, Title } from '@mantine/core';
+import { Anchor, Box, Breadcrumbs, Button, Card, Grid, Stack, Table, Tabs, Text, Title } from '@mantine/core';
 import { IconMapPin, IconPackage, IconUser } from '@tabler/icons-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { AddressBook } from '@/features/customers/AddressBook';
 import { customerApi, myAddresses } from '@/features/customers/api';
@@ -9,6 +9,8 @@ import { CustomerProfileForm } from '@/features/customers/CustomerProfileForm';
 import { CANCELLABLE, orderApi } from '@/features/orders/api';
 import { openCancelDialog } from '@/features/orders/CancelDialog';
 import { OrderProgress, OrderSummary } from '@/features/orders/OrderView';
+import { DepositPolicyNotice } from '@/features/payments/DepositPolicyNotice';
+import { PaymentPanel } from '@/features/payments/PaymentPanel';
 import { EmptyState, OrderStatusBadge, PageBar, QueryState } from '@/shared/ui';
 import { notifyError, notifySuccess } from '@/shared/lib/errors';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/lib/format';
@@ -134,12 +136,25 @@ export function MyOrderDetailPage() {
   const code = useParams().code ?? '';
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['my-orders', 'detail', code], queryFn: () => orderApi.myOrder(code) });
+  const policy = useQuery({ queryKey: ['order-policy'], queryFn: orderApi.policy, staleTime: 5 * 60_000 });
+  const supportPhone = policy.data?.supportPhone;
+  const onPaid = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ['my-orders'] });
+    notifySuccess(
+      'Cửa hàng đã nhận tiền cọc. Chúng tôi sẽ gọi xác nhận đơn trong ít phút.',
+      'Đặt cọc thành công',
+    );
+  }, [qc]);
   const cancel = useMutation({
     mutationFn: (reason?: string) => orderApi.cancelMine(code, reason),
     onSuccess: (o) => {
       qc.setQueryData(['my-orders', 'detail', code], o);
       void qc.invalidateQueries({ queryKey: ['my-orders'] });
-      notifySuccess('Đã hủy đơn, hoa đã được trả về kho.');
+      notifySuccess(
+        o.depositOutcome === 'FORFEITED'
+          ? 'Đã hủy đơn. Theo chính sách, tiền cọc không được hoàn lại.'
+          : 'Đã hủy đơn, hoa đã được trả về kho.',
+      );
     },
     onError: (e) => notifyError(e, 'Không hủy được đơn'),
   });
@@ -156,6 +171,11 @@ export function MyOrderDetailPage() {
         {q.data && (
           <Grid gutter="lg">
             <Grid.Col span={{ base: 12, md: 8 }}>
+              {q.data.status === 'AWAITING_PAYMENT' && (
+                <Box mb="lg">
+                  <PaymentPanel orderCode={code} supportPhone={supportPhone} onPaid={onPaid} />
+                </Box>
+              )}
               <OrderSummary
                 order={q.data}
                 actions={
@@ -164,7 +184,19 @@ export function MyOrderDetailPage() {
                       color="red"
                       variant="light"
                       loading={cancel.isPending}
-                      onClick={() => openCancelDialog(code, (r) => cancel.mutate(r))}
+                      onClick={() =>
+                        openCancelDialog(
+                          code,
+                          (r) => cancel.mutate(r),
+                          q.data.paidAt ? (
+                            <DepositPolicyNotice supportPhone={supportPhone}>
+                              <Text size="sm" mt={6} fw={700} c="red.8">
+                                Bạn sẽ mất khoản cọc {formatMoney(q.data.paidAmount, q.data.currency)}.
+                              </Text>
+                            </DepositPolicyNotice>
+                          ) : undefined,
+                        )
+                      }
                     >
                       Hủy đơn
                     </Button>

@@ -2,6 +2,7 @@ import { AppShell, Badge, Burger, Button, Group, NavLink, ScrollArea, Stack, Tex
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconBuildingStore,
+  IconCash,
   IconClipboardList,
   IconFlower,
   IconHome,
@@ -19,6 +20,7 @@ import { Logo } from './ShopLayout';
 export const adminNav = [
   { to: '/admin', label: 'Tổng quan', icon: IconHome, anyOf: [] as string[], exact: true },
   { to: '/admin/orders', label: 'Đơn hàng', icon: IconClipboardList, anyOf: ['order:read'] },
+  { to: '/admin/payments', label: 'Thanh toán', icon: IconCash, anyOf: ['payment:read'] },
   { to: '/admin/flowers', label: 'Danh mục hoa', icon: IconFlower, anyOf: ['flower:write'] },
   { to: '/admin/inventory', label: 'Tồn kho', icon: IconPackages, anyOf: ['inventory:read'] },
   { to: '/admin/customers', label: 'Khách hàng', icon: IconUsers, anyOf: ['customer:read'] },

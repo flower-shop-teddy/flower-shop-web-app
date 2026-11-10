@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaceOrderRequest } from '@/features/orders/api';
 import {
+  amountDueNow,
   availableSlots,
   firstDeliveryDate,
   idempotency,
@@ -54,6 +55,7 @@ describe('Idempotency-Key khi đặt đơn', () => {
     ],
     deliveryDate: '2026-11-11',
     deliverySlot: 'MORNING',
+    paymentOption: 'DEPOSIT',
   };
 
   it('bấm lại cùng nội dung -> giữ nguyên key (server trả lại đúng đơn cũ)', () => {
@@ -72,5 +74,18 @@ describe('Idempotency-Key khi đặt đơn', () => {
     const k1 = idempotency.keyFor(req);
     idempotency.clear();
     expect(idempotency.keyFor(req)).not.toBe(k1);
+  });
+});
+
+describe('tiền cọc (khớp order-service)', () => {
+  it('30% tổng đơn, làm tròn lên nghìn đồng', () => {
+    expect(amountDueNow(730_000, 'DEPOSIT', 30)).toBe(219_000);
+    expect(amountDueNow(380_000, 'DEPOSIT', 30)).toBe(114_000);
+    expect(amountDueNow(381_000, 'DEPOSIT', 30)).toBe(115_000); // 114.300 -> 115.000
+  });
+
+  it('không vượt tổng đơn; trả đủ thì bằng tổng', () => {
+    expect(amountDueNow(1_000, 'DEPOSIT', 100)).toBe(1_000);
+    expect(amountDueNow(730_000, 'FULL', 30)).toBe(730_000);
   });
 });
